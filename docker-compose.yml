@@ -1,0 +1,17 @@
+services:
+  vnzh-rating:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3040:3040"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3040
+      # Укажите боевой домен, чтобы canonical, OG, sitemap и JSON-LD использовали его:
+      SITE_URL: "https://example.com"
+      LEADS_FILE: /app/storage/leads.jsonl
+    volumes:
+      - leads-storage:/app/storage
+
+volumes:
+  leads-storage:
