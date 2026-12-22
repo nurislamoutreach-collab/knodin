@@ -74,8 +74,8 @@ function sendHtml(res, status, html, isHead, extraHeaders) {
   send(res, status, html, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }, extraHeaders || {}), isHead);
 }
 
-function sendJson(res, status, obj, isHead) {
-  send(res, status, JSON.stringify(obj), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, isHead);
+function sendJson(res, status, obj, isHead, extraHeaders) {
+  send(res, status, JSON.stringify(obj), Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extraHeaders || {}), isHead);
 }
 
 function serveStatic(res, relPath, isHead) {
@@ -129,16 +129,17 @@ function cleanStr(v, max) {
 }
 
 async function handleLead(req, res) {
+  const cors = { 'Access-Control-Allow-Origin': '*' };
   let body;
   try { body = await readJsonBody(req, 32 * 1024); }
-  catch (e) { return sendJson(res, e.message === 'payload_too_large' ? 413 : 400, { ok: false, error: 'Некорректный запрос' }); }
+  catch (e) { return sendJson(res, e.message === 'payload_too_large' ? 413 : 400, { ok: false, error: 'Некорректный запрос' }, false, cors); }
 
-  if (cleanStr(body._hp, 50)) return sendJson(res, 200, { ok: true });
+  if (cleanStr(body._hp, 50)) return sendJson(res, 200, { ok: true }, false, cors);
 
   const name = cleanStr(body.name, 80);
   const contact = cleanStr(body.contact, 120);
-  if (name.length < 2) return sendJson(res, 400, { ok: false, error: 'Укажите имя (минимум 2 символа)' });
-  if (contact.length < 3) return sendJson(res, 400, { ok: false, error: 'Укажите Telegram, телефон или email' });
+  if (name.length < 2) return sendJson(res, 400, { ok: false, error: 'Укажите имя (минимум 2 символа)' }, false, cors);
+  if (contact.length < 3) return sendJson(res, 400, { ok: false, error: 'Укажите Telegram, телефон или email' }, false, cors);
 
   const entry = {
     ts: new Date().toISOString(),
@@ -153,10 +154,10 @@ async function handleLead(req, res) {
   try {
     fs.appendFileSync(LEADS_FILE, JSON.stringify(entry) + '\n', 'utf8');
   } catch (e) {
-    return sendJson(res, 500, { ok: false, error: 'Не удалось сохранить заявку, попробуйте ещё раз' });
+    return sendJson(res, 500, { ok: false, error: 'Не удалось сохранить заявку, попробуйте ещё раз' }, false, cors);
   }
   console.log('[lead]', entry.ts, entry.name, '|', entry.contact, '|', entry.program || entry.service || '—');
-  return sendJson(res, 200, { ok: true });
+  return sendJson(res, 200, { ok: true }, false, cors);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -166,6 +167,17 @@ const server = http.createServer(async (req, res) => {
   catch (e) { return send(res, 400, 'Bad request', { 'Content-Type': 'text/plain; charset=utf-8' }, isHead); }
 
   if (pathname.length > 1) pathname = pathname.replace(/\/+$/, '');
+
+  if (req.method === 'OPTIONS' && pathname === '/api/lead') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
+    });
+    res.end();
+    return;
+  }
 
   if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && pathname === '/api/lead')) {
     return send(res, 405, 'Method Not Allowed', { 'Content-Type': 'text/plain; charset=utf-8' }, isHead);
