@@ -13,6 +13,9 @@ const {
   renderMethodology,
   renderNotFound,
 } = require('./lib/pages-extra');
+const explore = require('./lib/explore');
+const { renderServiceGuidePage } = require('./lib/service-guides');
+const { renderChecklistPage, renderPodborPage, renderComparePage } = require('./lib/tools');
 
 const PORT = Number(process.env.PORT) || 3040;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -102,6 +105,7 @@ function sitemap(rdb) {
   db.providers.forEach((co) => add('/kompanii/' + co.slug + '/', '0.8'));
   add('/kalkulyatory/', '0.8');
   add('/metodika/', '0.5');
+  explore.exploreUrls(rdb).forEach((u) => add(u, u.split('/').filter(Boolean).length <= 1 ? '0.8' : '0.7'));
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map((u) => '  <url><loc>' + u.loc + '</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>' + u.priority + '</priority></url>').join('\n') +
     '\n</urlset>\n';
@@ -241,6 +245,20 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/kalkulyatory') return sendHtml(res, 200, renderCalculators(rdb, layoutVariant), isHead, layoutHeaders);
     if (pathname === '/metodika') return sendHtml(res, 200, renderMethodology(rdb, layoutVariant), isHead, layoutHeaders);
+
+    if (pathname === '/strany') return sendHtml(res, 200, explore.renderCountriesIndex(rdb), isHead);
+    const mStrany = pathname.match(/^\/strany\/([a-z0-9-]+)$/);
+    if (mStrany) { const pg = explore.renderCountryPage(rdb, mStrany[1]); if (pg) return sendHtml(res, 200, pg, isHead); }
+
+    if (pathname === '/akademiya') return sendHtml(res, 200, explore.renderAcademyIndex(rdb), isHead);
+    const mAk = pathname.match(/^\/akademiya\/([a-z0-9-]+)$/);
+    if (mAk) { const pg = explore.renderArticlePage(rdb, mAk[1]); if (pg) return sendHtml(res, 200, pg, isHead); }
+
+    if (pathname === '/voprosy') return sendHtml(res, 200, explore.renderQuestionsPage(rdb), isHead);
+    if (['/perevody', '/relocation', '/banki', '/biznes'].includes(pathname)) return sendHtml(res, 200, renderServiceGuidePage(rdb, pathname.slice(1)), isHead);
+    if (pathname === '/cheklist') return sendHtml(res, 200, renderChecklistPage(rdb), isHead);
+    if (pathname === '/podbor') return sendHtml(res, 200, renderPodborPage(rdb), isHead);
+    if (pathname === '/sravnenie') return sendHtml(res, 200, renderComparePage(rdb), isHead);
 
     const m = pathname.match(/^\/programma\/([a-z0-9-]+)$/);
     if (m) {
