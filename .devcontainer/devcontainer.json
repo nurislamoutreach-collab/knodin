@@ -1,0 +1,13 @@
+{
+  "name": "Knodin rating",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "forwardPorts": [3040],
+  "portsAttributes": {
+    "3040": {
+      "label": "Knodin server",
+      "onAutoForward": "notify",
+      "visibility": "public"
+    }
+  },
+  "postStartCommand": "bash -lc 'cd /workspaces/knodin && (curl -s -o /dev/null --max-time 2 http://127.0.0.1:3040/ || (setsid nohup env PORT=3040 HOST=0.0.0.0 node server.js >/tmp/knodin.log 2>&1 </dev/null &)); sleep 2; curl -s -o /dev/null -w post-start:%{http_code} http://127.0.0.1:3040/ || true'"
+}
